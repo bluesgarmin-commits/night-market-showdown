@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Night Market Showdown — Roguelike Card Duel</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Segoe UI", system-ui, sans-serif; background: #160b2e; color: #fff7e6;
+         min-height: 100vh; overflow-x: hidden;
+         background-image: radial-gradient(ellipse at 50% -10%, #4c1d95 0%, #160b2e 60%); }
+  #app { max-width: 1180px; margin: 0 auto; padding: 10px 14px 16px; }
+  #topbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  #logo { font-size: 24px; font-weight: 800; letter-spacing: .3px; }
+  #logo small { display: block; font-size: 12px; font-weight: 600; color: #fbbf24; }
+  .langs { margin-left: auto; display: flex; gap: 6px; }
+  .langs button, .iconbtn { background: #2e1065; color: #e9d5ff; border: 1px solid #7c3aed;
+    border-radius: 8px; padding: 6px 11px; font-size: 13px; cursor: pointer; min-width: 44px; }
+  .langs button.on { background: #f59e0b; color: #1c0a00; font-weight: 800; border-color: #f59e0b; }
+  #hud { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 6px; }
+  .pill { background: rgba(46,16,101,.85); border: 1px solid #6d28d9; border-radius: 999px;
+          padding: 5px 13px; font-size: 15px; font-weight: 700; }
+  .pill b { color: #fde047; font-size: 17px; }
+  #goalbar { height: 12px; background: #2e1065; border-radius: 999px; overflow: hidden; border: 1px solid #6d28d9; }
+  #goalfill { height: 100%; width: 0%; background: linear-gradient(90deg,#f59e0b,#fde047); transition: width .4s; }
+  .side { margin-top: 10px; }
+  .sidehead { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 800; }
+  .sidehead .hp { color: #fda4af; }
+  .sidehead .block { color: #93c5fd; }
+  .sidehead .intent { margin-left: auto; font-size: 13px; font-weight: 600; color: #fcd34d;
+    background: rgba(120,53,15,.55); border: 1px dashed #f59e0b; border-radius: 8px; padding: 4px 10px; }
+  .hand { display: flex; gap: 10px; justify-content: center; min-height: 168px; padding: 8px 0 2px; flex-wrap: wrap; }
+  .card { width: 138px; min-height: 172px; border-radius: 14px; padding: 9px 10px 24px; position: relative;
+    background: linear-gradient(165deg,#fffbeb,#fde68a); color: #451a03; border: 3px solid #b45309;
+    box-shadow: 0 6px 14px rgba(0,0,0,.45); cursor: pointer; transition: transform .12s; text-align: left; }
+  .card:hover { transform: translateY(-7px); }
+  .card.sel { outline: 4px solid #22d3ee; transform: translateY(-10px); }
+  .card.cant { filter: grayscale(.65) brightness(.75); cursor: not-allowed; }
+  .card.foe { background: linear-gradient(165deg,#ede9fe,#c4b5fd); border-color: #6d28d9; color: #2e1065; cursor: default; }
+  .card.foe:hover { transform: none; }
+  .card .cost { position: absolute; top: -11px; left: -11px; width: 34px; height: 34px; border-radius: 50%;
+    background: #2563eb; color: #fff; font-weight: 900; font-size: 17px; display: flex;
+    align-items: center; justify-content: center; border: 2px solid #bfdbfe; }
+  .card .icon { font-size: 40px; text-align: center; line-height: 1.15; }
+  .card .name { font-weight: 900; font-size: 15px; text-align: center; min-height: 36px; }
+  .card .type { font-size: 11px; font-weight: 800; text-align: center; color: #92400e; text-transform: uppercase; }
+  .card.foe .type { color: #5b21b6; }
+  .card .text { font-size: 12.5px; line-height: 1.35; text-align: center; margin-top: 4px; }
+  .card .rare { position: absolute; bottom: 6px; right: 9px; font-size: 11px; font-weight: 900; }
+  .rare-common { color: #78716c; } .rare-rare { color: #2563eb; } .rare-epic { color: #c026d3; }
+  #table { margin-top: 8px; background: rgba(67,20,7,.55); border: 2px solid #92400e; border-radius: 16px;
+    padding: 10px 14px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  #versus { font-size: 30px; }
+  #log { flex: 1; min-width: 260px; font-size: 15px; line-height: 1.45; }
+  #log b { color: #fde047; }
+  #endbtn { background: linear-gradient(180deg,#f59e0b,#d97706); color: #1c0a00; border: none;
+    font-size: 20px; font-weight: 900; border-radius: 14px; padding: 16px 30px; cursor: pointer;
+    box-shadow: 0 6px 0 #92400e; }
+  #endbtn:active { transform: translateY(3px); box-shadow: 0 3px 0 #92400e; }
+  #relics { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; font-size: 13px; }
+  .relic { background: rgba(8,47,73,.8); border: 1px solid #0ea5e9; border-radius: 8px; padding: 4px 9px; }
+  .overlay { position: fixed; inset: 0; background: rgba(10,4,28,.88); display: none;
+    align-items: center; justify-content: center; z-index: 40; padding: 16px; }
+  .overlay.open { display: flex; }
+  .panel { background: linear-gradient(170deg,#2e1065,#1e0a45); border: 2px solid #f59e0b; border-radius: 20px;
+    max-width: 860px; width: 100%; padding: 28px 30px; text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,.6); }
+  .panel h1 { font-size: 44px; line-height: 1.15; }
+  .panel h2 { font-size: 32px; margin-bottom: 8px; }
+  .panel p { font-size: 16px; line-height: 1.55; color: #ede9fe; margin: 8px 0; }
+  .panel .sub { color: #fbbf24; font-weight: 800; font-size: 18px; }
+  .bigbtn { background: linear-gradient(180deg,#f59e0b,#d97706); color: #1c0a00; border: none;
+    font-size: 22px; font-weight: 900; border-radius: 14px; padding: 15px 44px; cursor: pointer; margin-top: 14px;
+    box-shadow: 0 6px 0 #92400e; }
+  .choices { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 16px; }
+  .choices .card { cursor: pointer; }
+  .smallbtn { background: #2e1065; color: #e9d5ff; border: 1px solid #7c3aed; border-radius: 10px;
+    padding: 10px 20px; font-size: 15px; font-weight: 700; cursor: pointer; margin: 14px 5px 0; }
+  #tut { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 50;
+    background: #082f49; border: 2px solid #22d3ee; border-radius: 14px; padding: 14px 18px;
+    max-width: 640px; width: calc(100% - 32px); display: none; font-size: 16px; line-height: 1.5; }
+  #tut.open { display: block; }
+  #tut button { float: right; background: #0891b2; color: #fff; border: none; border-radius: 8px;
+    padding: 7px 18px; font-weight: 800; cursor: pointer; margin-left: 12px; }
+  .float { position: fixed; font-size: 26px; font-weight: 900; color: #fde047; z-index: 60;
+    pointer-events: none; animation: rise 1.1s ease-out forwards; text-shadow: 0 2px 6px #000; }
+  @keyframes rise { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-64px); } }
+  .shake { animation: shake .35s; }
+  @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  @media (max-width: 760px) { .card { width: 118px; } .panel h1 { font-size: 32px; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="topbar">
+    <div id="logo">🏮 <span id="logo-title">Night Market Showdown</span>
+      <small id="logo-sub">Roguelike card duel · 7 nights</small></div>
+    <div class="langs" id="langs"></div>
+    <button class="iconbtn" id="btn-help" title="How to play">?</button>
+    <button class="iconbtn" id="btn-restart" title="Restart run">↻</button>
+  </div>
+  <div id="hud"></div>
+  <div id="goalbar"><div id="goalfill"></div></div>
+
+  <section class="side" id="foe-side">
+    <div class="sidehead"><span id="foe-name">👑 Rival stall</span>
+      <span class="hp" id="foe-hp"></span><span class="block" id="foe-block"></span>
+      <span class="intent" id="foe-intent"></span></div>
+    <div class="hand" id="foe-hand"></div>
+  </section>
+
+  <div id="table">
+    <div id="versus">⚔️</div>
+    <div id="log"></div>
+    <button id="endbtn"></button>
+  </div>
+
+  <section class="side" id="you-side">
+    <div class="sidehead"><span id="you-name">🍢 Your stall</span>
+      <span class="hp" id="you-hp"></span><span class="block" id="you-block"></span>
+      <span class="intent" id="you-energy"></span></div>
+    <div class="hand" id="you-hand"></div>
+  </section>
+  <div id="relics"></div>
+</div>
+
+<div class="overlay" id="overlay"><div class="panel" id="panel"></div></div>
+<div id="tut"><button id="tut-next"></button><span id="tut-text"></span></div>
+
+<script>
+"use strict";
+/* Night Market Showdown — a roguelike card duel.
+   You run a night-market food stall. Every night a rival stall challenges you
+   across the table: both hands are face up, so you can read the rival's cards
+   and counter them. Play dish cards to win customers (damage), ingredient and
+   hype cards to combo, guard cards to block. Win a night, draft a new card;
+   survive 7 nights to become the Night Market Legend. */
+
+const LANGS = ["en", "ja", "ko", "zh"];
+const LANG_LABEL = { en: "English", ja: "日本語", ko: "한국어", zh: "繁體中文" };
+let lang = "en";
+
+const STR = {
+  en: {
+    title: "Night Market Showdown", sub: "Roguelike card duel · 7 nights",
+    night: (n, r) => `🌙 Night ${n}/7 · Round ${r}`,
+    coins: n => `🪙 Coins <b>${n}</b>`, score: n => `⭐ Score <b>${n}</b> pts`,
+    deck: (d, h) => `🃏 Deck ${d} cards · Discard ${h}`,
+    hp: n => `❤️ Reputation ${n} pts`, block: n => n ? `🛡️ Block ${n} pts` : "",
+    energy: n => `⚡ Energy ${n} pts — each card costs its blue number`,
+    you: "🍢 Your stall (your hand)", foe: name => `👑 Rival stall: ${name} (rival's hand, face up)`,
+    intent: (dmg, blk) => `Rival plan: ⚔️ ${dmg} dmg · 🛡️ ${blk} block next`,
+    end: "End Turn ▶", start: "▶ Start Night 1", again: "Play Again",
+    tagline: "Out-cook the rival stall across the table — 7 nights, one legend.",
+    how: "Both hands are face up. Read the rival's cards and its plan, then play your dish cards to win customers and cut its ❤️ reputation. Guard cards block its attacks, ingredient cards power up your next dish, hype cards draw and energise. Win a night to draft a stronger card. Lose all reputation and your stall closes.",
+    goalLine: "🎯 Goal: beat the rival on all 7 nights. ❤️ Reputation is life — at 0 you lose.",
+    yourTurn: "Your turn: click a card in your hand to play it. Blue circle = energy cost.",
+    noEnergy: "⚡ Not enough energy for that card this round.",
+    played: (name, eff) => `You played <b>${name}</b> — ${eff}`,
+    foePlayed: (name, eff) => `Rival played <b>${name}</b> — ${eff}`,
+    blocked: n => `${n} pts blocked by 🛡️`, hurt: n => `-${n} ❤️ reputation`,
+    nightWin: n => `🎉 Night ${n} won! The crowd queues at YOUR stall.`,
+    draftT: "🎴 Draft: choose 1 card for your deck",
+    draftS: "Rarer cards hit harder. Your deck keeps every card you draft — that is the roguelike growth.",
+    relicT: "🏺 Choose 1 relic (permanent passive)",
+    skip: "Skip", nextNight: n => `▶ Start Night ${n}`,
+    winT: "🎉 Night Market Legend!", loseT: "💸 Stall closed…",
+    winB: "Seven nights, seven rivals beaten. Your stall is the legend of the night market!",
+    loseB: "Your reputation hit zero and the crowd drifted to the rival stall.",
+    finalScore: (s, c) => `Final score: ⭐ ${s} pts · Coins earned: 🪙 ${c}`,
+    types: { dish: "Dish", ingredient: "Ingredient", hype: "Hype", guard: "Guard" },
+    rare: { common: "Common", rare: "Rare", epic: "EPIC" },
+    tut: [
+      "👀 The rival's hand is face up at the top — you can see every card it holds and its plan. Counter it!",
+      "🎴 Your hand is at the bottom. The blue circle is the energy cost; you refill to 3 ⚡ every round.",
+      "🍢 Dish cards deal damage to the rival's ❤️ reputation. 🛡️ Guard cards give block. Ingredients buff your next dish.",
+      "▶️ When you are done, press End Turn. The rival then plays its cards — block first if its plan shows big damage!",
+      "🏆 Win the night, draft a new card, and your deck grows stronger for the next rival. Survive 7 nights!"
+    ],
+    next: "Next ▶", gotIt: "Got it — let's cook!",
+    rivals: ["Old Chen's Skewers", "Mama Rosa's Tacos", "Kenji's Ramen Cart", "Auntie Lin's Dumplings",
+             "Diego's Grill House", "Sora's Bubble Tea", "👑 The Food Critic"],
+    relicNames: { wok: "🔥 Iron Wok: dishes +2 dmg", sign: "💡 Neon Sign: +1 energy on round 1",
+      fan: "🪭 Lucky Fan: draw +1 card each round", apron: "🧑‍🍳 Master Apron: start each night +6 block",
+      sauce: "🌶️ Secret Sauce: first dish each round +4 dmg" }
+  },
+  ja: {
+    title: "夜市ショーダウン", sub: "ローグライク・カード対決 · 7夜",
+    night: (n, r) => `🌙 ${n}/7夜目 · ${r}ラウンド`,
+    coins: n => `🪙 コイン <b>${n}</b>`, score: n => `⭐ スコア <b>${n}</b>点`,
+    deck: (d, h) => `🃏 山札 ${d}枚 · 捨札 ${h}枚`,
+    hp: n => `❤️ 評判 ${n}点`, block: n => n ? `🛡️ ブロック ${n}点` : "",
+    energy: n => `⚡ 体力 ${n}点 — 青い数字がコスト`,
+    you: "🍢 あなたの屋台（あなたの手札）", foe: name => `👑 ライバル屋台：${name}（相手の手札・公開）`,
+    intent: (dmg, blk) => `相手の計画：⚔️ ${dmg}ダメージ · 🛡️ ${blk}ブロック`,
+    end: "ターン終了 ▶", start: "▶ 1夜目スタート", again: "もう一度",
+    tagline: "向かいのライバル屋台に勝て — 7夜で伝説になろう。",
+    how: "両者の手札は公開。相手のカードと計画を読んで、料理カードで客を奪い❤️評判を削ろう。防御カードで攻撃を防ぎ、食材で次の料理を強化、宣伝でドローと体力回復。勝てば新しいカードを獲得。評判ゼロで閉店。",
+    goalLine: "🎯 目標：7夜すべてライバルに勝つ。❤️評判がライフ — 0で負け。",
+    yourTurn: "あなたの番：手札のカードをクリックしてプレイ。青い丸＝体力コスト。",
+    noEnergy: "⚡ 体力が足りません。",
+    played: (name, eff) => `<b>${name}</b>をプレイ — ${eff}`,
+    foePlayed: (name, eff) => `相手が<b>${name}</b>をプレイ — ${eff}`,
+    blocked: n => `🛡️ ${n}点ブロック`, hurt: n => `❤️評判 -${n}`,
+    nightWin: n => `🎉 ${n}夜目に勝利！客の列はあなたの屋台へ。`,
+    draftT: "🎴 ドラフト：デッキに1枚追加",
+    draftS: "レアなカードほど強い。獲得したカードは全部デッキに残る — それがローグライクの成長。",
+    relicT: "🏺 レリックを1つ（永続パッシブ）",
+    skip: "スキップ", nextNight: n => `▶ ${n}夜目スタート`,
+    winT: "🎉 夜市の伝説！", loseT: "💸 閉店…",
+    winB: "7夜、7人のライバルに勝利。あなたの屋台は夜市の伝説だ！",
+    loseB: "評判がゼロになり、客はライバル屋台へ流れた。",
+    finalScore: (s, c) => `最終スコア：⭐ ${s}点 · 獲得コイン：🪙 ${c}`,
+    types: { dish: "料理", ingredient: "食材", hype: "宣伝", guard: "防御" },
+    rare: { common: "コモン", rare: "レア", epic: "エピック" },
+    tut: [
+      "👀 相手の手札は上部に公開 — 全カードと計画が見える。対策しよう！",
+      "🎴 あなたの手札は下部。青い丸が体力コスト、毎ラウンド3⚡回復。",
+      "🍢 料理カードは相手の❤️評判にダメージ。🛡️防御はブロック。食材は次の料理を強化。",
+      "▶️ 終わったらターン終了。相手がカードをプレイする — 大ダメージの計画なら先に防御！",
+      "🏆 夜に勝ってカードを獲得、デッキが育つ。7夜生き残ろう！"
+    ],
+    next: "次へ ▶", gotIt: "わかった — 料理開始！",
+    rivals: ["陳さんの串焼き", "ママ・ローザのタコス", "ケンジのラーメン屋台", "林おばさんの餃子",
+             "ディエゴのグリル", "ソラのタピオカ", "👑 グルメ評論家"],
+    relicNames: { wok: "🔥 鉄鍋：料理+2ダメージ", sign: "💡 ネオン看板：1ラウンド目+1体力",
+      fan: "🪭 幸運の扇：毎ラウンド+1ドロー", apron: "🧑‍🍳 名人エプロン：毎夜+6ブロック",
+      sauce: "🌶️ 秘伝ソース：毎ラウンド最初の料理+4ダメージ" }
+  },
+  ko: {
+    title: "야시장 쇼다운", sub: "로그라이크 카드 대결 · 7일 밤",
+    night: (n, r) => `🌙 ${n}/7일차 밤 · ${r}라운드`,
+    coins: n => `🪙 코인 <b>${n}</b>`, score: n => `⭐ 점수 <b>${n}</b>점`,
+    deck: (d, h) => `🃏 덱 ${d}장 · 버린패 ${h}장`,
+    hp: n => `❤️ 평판 ${n}점`, block: n => n ? `🛡️ 방어 ${n}점` : "",
+    energy: n => `⚡ 체력 ${n}점 — 파란 숫자가 비용`,
+    you: "🍢 내 포장마차 (내 손패)", foe: name => `👑 라이벌 포장마차: ${name} (상대 손패 공개)`,
+    intent: (dmg, blk) => `상대 계획: ⚔️ ${dmg} 피해 · 🛡️ ${blk} 방어`,
+    end: "턴 종료 ▶", start: "▶ 첫째 밤 시작", again: "다시 하기",
+    tagline: "맞은편 라이벌 포장마차를 이겨라 — 7일 밤, 하나의 전설.",
+    how: "양쪽 손패가 모두 공개됩니다. 상대 카드와 계획을 읽고 요리 카드로 손님을 빼앗아 ❤️ 평판을 깎으세요. 방어 카드로 공격을 막고, 재료로 다음 요리를 강화하고, 홍보로 드로우와 체력을 얻으세요. 밤에 이기면 새 카드를 얻습니다. 평판이 0이면 폐업합니다.",
+    goalLine: "🎯 목표: 7일 밤 모두 라이벌 승리. ❤️ 평판이 생명 — 0이면 패배.",
+    yourTurn: "내 차례: 손패 카드를 클릭해 내세요. 파란 원 = 체력 비용.",
+    noEnergy: "⚡ 체력이 부족합니다.",
+    played: (name, eff) => `<b>${name}</b> 사용 — ${eff}`,
+    foePlayed: (name, eff) => `상대가 <b>${name}</b> 사용 — ${eff}`,
+    blocked: n => `🛡️ ${n}점 방어`, hurt: n => `❤️ 평판 -${n}`,
+    nightWin: n => `🎉 ${n}일차 밤 승리! 손님 줄이 내 포장마차로!`,
+    draftT: "🎴 드래프트: 덱에 카드 1장 추가",
+    draftS: "희귀할수록 강합니다. 얻은 카드는 모두 덱에 남아 로그라이크 성장이 됩니다.",
+    relicT: "🏺 유물 1개 선택 (영구 패시브)",
+    skip: "건너뛰기", nextNight: n => `▶ ${n}일차 밤 시작`,
+    winT: "🎉 야시장 전설!", loseT: "💸 폐업…",
+    winB: "7일 밤, 라이벌 7명을 모두 이겼습니다. 내 포장마차는 야시장의 전설!",
+    loseB: "평판이 0이 되어 손님이 라이벌에게 갔습니다.",
+    finalScore: (s, c) => `최종 점수: ⭐ ${s}점 · 획득 코인: 🪙 ${c}`,
+    types: { dish: "요리", ingredient: "재료", hype: "홍보", guard: "방어" },
+    rare: { common: "일반", rare: "희귀", epic: "에픽" },
+    tut: [
+      "👀 상대 손패는 위에 공개 — 모든 카드와 계획이 보입니다. 대응하세요!",
+      "🎴 내 손패는 아래. 파란 원이 체력 비용, 매 라운드 3⚡ 회복.",
+      "🍢 요리 카드는 상대 ❤️ 평판에 피해. 🛡️ 방어는 블록. 재료는 다음 요리 강화.",
+      "▶️ 다 했으면 턴 종료. 상대가 카드를 냅니다 — 큰 피해 계획이면 먼저 방어!",
+      "🏆 밤에 이기고 카드를 얻어 덱이 성장합니다. 7일 밤 생존하세요!"
+    ],
+    next: "다음 ▶", gotIt: "알겠어요 — 요리 시작!",
+    rivals: ["천 씨 꼬치", "마마 로사 타코", "켄지 라멘 카트", "린 아주머니 만두",
+             "디에고 그릴", "소라 버블티", "👑 음식 평론가"],
+    relicNames: { wok: "🔥 철웍: 요리 +2 피해", sign: "💡 네온 간판: 1라운드 +1 체력",
+      fan: "🪭 행운 부채: 매 라운드 +1 드로우", apron: "🧑‍🍳 명장 앞치마: 매 밤 +6 방어",
+      sauce: "🌶️ 비법 소스: 매 라운드 첫 요리 +4 피해" }
+  },
+  zh: {
+    title: "夜市對決", sub: "肉鴿卡牌對決 · 7 個夜晚",
+    night: (n, r) => `🌙 第${n}/7夜 · 第${r}回合`,
+    coins: n => `🪙 金幣 <b>${n}</b>`, score: n => `⭐ 分數 <b>${n}</b> 點`,
+    deck: (d, h) => `🃏 牌庫 ${d} 張 · 棄牌 ${h} 張`,
+    hp: n => `❤️ 口碑 ${n} 點`, block: n => n ? `🛡️ 格擋 ${n} 點` : "",
+    energy: n => `⚡ 體力 ${n} 點 — 藍色數字是費用`,
+    you: "🍢 你的攤位（你的手牌）", foe: name => `👑 對手攤位：${name}（對手手牌公開）`,
+    intent: (dmg, blk) => `對手計劃：⚔️ ${dmg} 傷害 · 🛡️ ${blk} 格擋`,
+    end: "結束回合 ▶", start: "▶ 開始第 1 夜", again: "再來一局",
+    tagline: "贏過對面的對手攤位 — 7 個夜晚，一個傳奇。",
+    how: "雙方手牌全部公開。看清對手的牌和計劃，用菜品卡搶客人、扣它的❤️口碑。防禦卡擋攻擊，食材卡強化下一道菜，攬客卡抽牌回體力。贏一晚就選一張更強的卡。口碑歸零就收攤。",
+    goalLine: "🎯 目標：7 個夜晚全贏對手。❤️口碑就是生命 — 歸零就輸。",
+    yourTurn: "你的回合：點手牌出牌。藍色圓圈＝體力費用。",
+    noEnergy: "⚡ 體力不夠出這張卡。",
+    played: (name, eff) => `你打出 <b>${name}</b> — ${eff}`,
+    foePlayed: (name, eff) => `對手打出 <b>${name}</b> — ${eff}`,
+    blocked: n => `🛡️ 格擋 ${n} 點`, hurt: n => `❤️ 口碑 -${n}`,
+    nightWin: n => `🎉 第 ${n} 夜獲勝！客人排隊到你的攤位！`,
+    draftT: "🎴 選卡：選 1 張加入牌組",
+    draftS: "稀有度越高越強。選到的卡永久留在牌組 — 這就是肉鴿成長。",
+    relicT: "🏺 選 1 件遺物（永久被動）",
+    skip: "跳過", nextNight: n => `▶ 開始第 ${n} 夜`,
+    winT: "🎉 夜市傳奇！", loseT: "💸 收攤了…",
+    winB: "七個夜晚、七個對手全贏。你的攤位是夜市傳奇！",
+    loseB: "口碑歸零，客人都去了對手攤位。",
+    finalScore: (s, c) => `最終分數：⭐ ${s} 點 · 賺到金幣：🪙 ${c}`,
+    types: { dish: "菜品", ingredient: "食材", hype: "攬客", guard: "防禦" },
+    rare: { common: "普通", rare: "稀有", epic: "史詩" },
+    tut: [
+      "👀 對手手牌在上方全部公開 — 每張牌和計劃都看得到，針對它出牌！",
+      "🎴 你的手牌在下方。藍色圓圈是體力費用，每回合回復 3⚡。",
+      "🍢 菜品卡扣對手❤️口碑。🛡️防禦卡給格擋。食材卡強化下一道菜。",
+      "▶️ 打完點結束回合，對手接著出牌 — 它計劃大傷害時先上防禦！",
+      "🏆 贏一晚選一張新卡，牌組越來越強。撐過 7 個夜晚！"
+    ],
+    next: "下一步 ▶", gotIt: "懂了 — 開攤！",
+    rivals: ["老陳烤串", "羅莎媽媽塔可", "健二拉麵車", "林阿姨餃子",
+             "迪亞哥燒烤", "空的珍珠奶茶", "👑 美食評論家"],
+    relicNames: { wok: "🔥 鐵鍋：菜品 +2 傷害", sign: "💡 霓虹招牌：第1回合 +1 體力",
+      fan: "🪭 幸運扇：每回合多抽 1 張", apron: "🧑‍🍳 大師圍裙：每晚 +6 格擋",
+      sauce: "🌶️ 秘製醬：每回合第一道菜 +4 傷害" }
+  }
+};
+const t = () => STR[lang];
+
+/* Card pool. dmg = reputation damage, block = shield points,
+   buff = +dmg on your next dish, draw = cards drawn, energy = energy gained,
+   coins = coins earned, heal = reputation restored. */
+const CARDS = {
+  skewer:  { icon: "🍢", type: "dish", cost: 1, dmg: 7, rare: "common",
+             name: { en: "Grilled Skewers", ja: "串焼き", ko: "꼬치구이", zh: "烤串" } },
+  dumpling:{ icon: "🥟", type: "dish", cost: 1, dmg: 6, block: 3, rare: "common",
+             name: { en: "Soup Dumplings", ja: "小籠包", ko: "샤오롱바오", zh: "小籠包" } },
+  taco:    { icon: "🌮", type: "dish", cost: 2, dmg: 12, rare: "common",
+             name: { en: "Street Tacos", ja: "屋台タコス", ko: "길거리 타코", zh: "街頭塔可" } },
+  ramen:   { icon: "🍜", type: "dish", cost: 2, dmg: 9, draw: 1, rare: "rare",
+             name: { en: "Midnight Ramen", ja: "深夜ラーメン", ko: "심야 라멘", zh: "深夜拉麵" } },
+  burger:  { icon: "🍔", type: "dish", cost: 3, dmg: 18, rare: "rare",
+             name: { en: "Smash Burger", ja: "スマッシュバーガー", ko: "스매시 버거", zh: "壓扁漢堡" } },
+  sushi:   { icon: "🍣", type: "dish", cost: 2, dmg: 8, coins: 8, rare: "rare",
+             name: { en: "Omakase Sushi", ja: "おまかせ寿司", ko: "오마카세 스시", zh: "無菜單壽司" } },
+  feast:   { icon: "🍱", type: "dish", cost: 3, dmg: 14, heal: 4, rare: "epic",
+             name: { en: "Festival Feast", ja: "祭りの御膳", ko: "축제 정식", zh: "節慶大餐" } },
+  chili:   { icon: "🌶️", type: "ingredient", cost: 0, buff: 4, rare: "common",
+             name: { en: "Chili Oil", ja: "ラー油", ko: "고추기름", zh: "辣椒油" } },
+  truffle: { icon: "🍄", type: "ingredient", cost: 1, buff: 9, rare: "rare",
+             name: { en: "Truffle Shavings", ja: "トリュフ", ko: "트러플", zh: "松露片" } },
+  cheese:  { icon: "🧀", type: "ingredient", cost: 1, buff: 5, block: 4, rare: "common",
+             name: { en: "Melted Cheese", ja: "溶けチーズ", ko: "녹인 치즈", zh: "融化起司" } },
+  flyer:   { icon: "📣", type: "hype", cost: 1, draw: 2, rare: "common",
+             name: { en: "Hand Out Flyers", ja: "チラシ配り", ko: "전단 돌리기", zh: "發傳單" } },
+  tea:     { icon: "🧋", type: "hype", cost: 1, energy: 2, draw: 1, rare: "rare",
+             name: { en: "Bubble Tea Rush", ja: "タピオカラッシュ", ko: "버블티 러시", zh: "珍奶衝刺" } },
+  neon:    { icon: "🪩", type: "hype", cost: 2, draw: 3, coins: 6, rare: "epic",
+             name: { en: "Neon Grand Opening", ja: "ネオン開店", ko: "네온 오픈", zh: "霓虹開幕" } },
+  awning:  { icon: "⛱️", type: "guard", cost: 1, block: 8, rare: "common",
+             name: { en: "Sturdy Awning", ja: "丈夫な日よけ", ko: "튼튼한 차양", zh: "堅固遮陽棚" } },
+  shutter: { icon: "🛡️", type: "guard", cost: 2, block: 15, rare: "rare",
+             name: { en: "Iron Shutter", ja: "鉄のシャッター", ko: "철 셔터", zh: "鐵捲門" } },
+  clean:   { icon: "🧹", type: "guard", cost: 1, block: 5, heal: 3, rare: "common",
+             name: { en: "Spotless Stall", ja: "ピカピカ屋台", ko: "깨끗한 포장마차", zh: "一塵不染" } },
+  // Rival-only cards (shown face up in the rival's hand)
+  heckle:  { icon: "😤", type: "dish", cost: 1, dmg: 4, rare: "common",
+             name: { en: "Heckle the Queue", ja: "列に野次", ko: "줄에 야유", zh: "起鬨排隊客" } },
+  undercut:{ icon: "🏷️", type: "dish", cost: 2, dmg: 8, rare: "rare",
+             name: { en: "Undercut Prices", ja: "値下げ攻撃", ko: "가격 후려치기", zh: "削價競爭" } },
+  rumor:   { icon: "🗣️", type: "dish", cost: 2, dmg: 6, block: 5, rare: "rare",
+             name: { en: "Spread Rumors", ja: "噂を流す", ko: "소문 퍼뜨리기", zh: "散播謠言" } },
+  steal:   { icon: "🎤", type: "hype", cost: 1, block: 7, rare: "common",
+             name: { en: "Steal the Spotlight", ja: "注目を奪う", ko: "스포트라이트 뺏기", zh: "搶走目光" } },
+  critic:  { icon: "✍️", type: "dish", cost: 3, dmg: 13, rare: "epic",
+             name: { en: "Scathing Review", ja: "酷評レビュー", ko: "혹평 리뷰", zh: "毒舌評論" } }
+};
+const PLAYER_POOL = Object.keys(CARDS).filter(id =>
+  !["heckle", "undercut", "rumor", "steal", "critic"].includes(id));
+const RELICS = ["wok", "sign", "fan", "apron", "sauce"];
+
+function cardText(d) {
+  const parts = [];
+  const L = {
+    en: { dmg: n => `⚔️ ${n} dmg to rival ❤️`, block: n => `🛡️ +${n} block pts`,
+          buff: n => `✨ next dish +${n} dmg`, draw: n => `🎴 draw ${n} card(s)`,
+          energy: n => `⚡ +${n} energy`, coins: n => `🪙 +${n} coins`, heal: n => `❤️ +${n} reputation` },
+    ja: { dmg: n => `⚔️ 相手❤️に${n}ダメージ`, block: n => `🛡️ ブロック+${n}点`,
+          buff: n => `✨ 次の料理+${n}ダメージ`, draw: n => `🎴 ${n}枚ドロー`,
+          energy: n => `⚡ 体力+${n}`, coins: n => `🪙 コイン+${n}`, heal: n => `❤️ 評判+${n}` },
+    ko: { dmg: n => `⚔️ 상대 ❤️에 ${n} 피해`, block: n => `🛡️ 방어 +${n}점`,
+          buff: n => `✨ 다음 요리 +${n} 피해`, draw: n => `🎴 ${n}장 드로우`,
+          energy: n => `⚡ 체력 +${n}`, coins: n => `🪙 코인 +${n}`, heal: n => `❤️ 평판 +${n}` },
+    zh: { dmg: n => `⚔️ 對手❤️ -${n} 傷害`, block: n => `🛡️ 格擋 +${n} 點`,
+          buff: n => `✨ 下一道菜 +${n} 傷害`, draw: n => `🎴 抽 ${n} 張牌`,
+          energy: n => `⚡ 體力 +${n}`, coins: n => `🪙 金幣 +${n}`, heal: n => `❤️ 口碑 +${n}` }
+  }[lang];
+  for (const k of ["dmg", "block", "buff", "draw", "energy", "coins", "heal"])
+    if (d[k]) parts.push(L[k](d[k]));
+  return parts.join("<br>");
+}
+
+/* ---------- deterministic RNG (seeded for screenshots and tests) ---------- */
+let rngState = 123456789;
+function seedRng(n) { rngState = (n >>> 0) || 1; }
+function rnd() { rngState ^= rngState << 13; rngState ^= rngState >>> 17; rngState ^= rngState << 5; return (rngState >>> 0) / 4294967296; }
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const pick = a => a[Math.floor(rnd() * a.length)];
+
+/* ---------- game state ---------- */
+let S = null;
+function starterDeck() {
+  return ["skewer", "skewer", "skewer", "dumpling", "dumpling", "taco",
+          "chili", "flyer", "awning", "awning"].map(id => ({ id }));
+}
+function rivalDeck(night) {
+  const base = ["heckle", "heckle", "steal", "heckle", "steal"];
+  if (night >= 2) base.push("undercut", "rumor");
+  if (night >= 3) base.push("undercut", "heckle");
+  if (night >= 4) base.push("rumor", "undercut");
+  if (night >= 5) base.push("critic", "steal");
+  if (night >= 6) base.push("critic", "rumor");
+  if (night >= 7) base.push("critic", "undercut", "critic");
+  return base.map(id => ({ id }));
+}
+function newRun() {
+  S = { night: 0, round: 0, coins: 20, score: 0, totalCoins: 0,
+        deck: starterDeck(), hand: [], discard: [], relics: [],
+        you: { hp: 48, maxHp: 48, block: 0 }, foe: { hp: 1, maxHp: 1, block: 0 },
+        foeDeck: [], foeHand: [], foeDiscard: [], energy: 3, buff: 0,
+        firstDishDone: false, over: false, log: "" };
+}
+function drawCards(n) {
+  for (let i = 0; i < n; i++) {
+    if (!S.deck.length) { S.deck = shuffle(S.discard); S.discard = []; }
+    if (S.deck.length) S.hand.push(S.deck.pop());
+  }
+}
+function foeDraw(n) {
+  for (let i = 0; i < n; i++) {
+    if (!S.foeDeck.length) { S.foeDeck = shuffle(S.foeDiscard); S.foeDiscard = []; }
+    if (S.foeDeck.length) S.foeHand.push(S.foeDeck.pop());
+  }
+}
+function startNight() {
+  S.night++; S.round = 0; S.over = false;
+  const foeHp = 24 + S.night * 7;               // night 1: 31 … night 7: 73
+  S.foe = { hp: foeHp, maxHp: foeHp, block: 0 };
+  S.you.block = S.relics.includes("apron") ? 6 : 0;
+  S.deck = shuffle([...S.deck, ...S.hand, ...S.discard]); S.hand = []; S.discard = [];
+  S.foeDeck = shuffle(rivalDeck(S.night)); S.foeHand = []; S.foeDiscard = [];
+  foeDraw(4);
+  S.log = t().yourTurn;
+  startRound();
+}
+function startRound() {
+  S.round++; S.firstDishDone = false; S.buff = 0;
+  S.energy = 3 + (S.round === 1 && S.relics.includes("sign") ? 1 : 0);
+  S.discard.push(...S.hand); S.hand = [];
+  drawCards(5 + (S.relics.includes("fan") ? 1 : 0));
+  render();
+}
+/* Rival plan = what its current hand will do on its turn (energy 3 + night/3).
+   Shown to the player so the rival's choices can be read and countered. */
+function foeEnergy() { return S.night >= 6 ? 4 : 3; }
+function foePlan() {
+  let energy = foeEnergy(), dmg = 0, block = 0; const plays = [];
+  const sorted = [...S.foeHand].sort((a, b) => (CARDS[b.id].dmg || 0) - (CARDS[a.id].dmg || 0));
+  for (const c of sorted) {
+    const d = CARDS[c.id];
+    if (d.cost <= energy) { energy -= d.cost; dmg += d.dmg || 0; block += d.block || 0; plays.push(c); }
+  }
+  return { plays, dmg, block };
+}
+function dealDamage(target, amount) {
+  const blocked = Math.min(target.block, amount);
+  target.block -= blocked;
+  const hurt = amount - blocked;
+  target.hp -= hurt;
+  return { blocked, hurt };
+}
+function effectSummary(d, extraDmg) {
+  const parts = [];
+  if (d.dmg) parts.push(`⚔️ ${d.dmg + (extraDmg || 0)} dmg`);
+  if (d.block) parts.push(`🛡️ +${d.block} block`);
+  if (d.buff) parts.push(`✨ +${d.buff} next dish`);
+  if (d.draw) parts.push(`🎴 draw ${d.draw}`);
+  if (d.energy) parts.push(`⚡ +${d.energy}`);
+  if (d.coins) parts.push(`🪙 +${d.coins}`);
+  if (d.heal) parts.push(`❤️ +${d.heal}`);
+  return parts.join(" · ");
+}
+function playCard(i) {
+  if (S.over) return;
+  const c = S.hand[i]; if (!c) return;
+  const d = CARDS[c.id];
+  if (d.cost > S.energy) { S.log = t().noEnergy; render(); return; }
+  S.energy -= d.cost;
+  S.hand.splice(i, 1); S.discard.push(c);
+  let extra = 0;
+  if (d.type === "dish") {
+    extra = S.buff + (S.relics.includes("wok") ? 2 : 0)
+          + (!S.firstDishDone && S.relics.includes("sauce") ? 4 : 0);
+    S.buff = 0; S.firstDishDone = true;
+    const r = dealDamage(S.foe, d.dmg + extra);
+    S.score += r.hurt * 10; S.coins += Math.floor(r.hurt / 2); S.totalCoins += Math.floor(r.hurt / 2);
+  }
+  if (d.block) S.you.block += d.block;
+  if (d.buff) S.buff += d.buff;
+  if (d.draw) drawCards(d.draw);
+  if (d.energy) S.energy += d.energy;
+  if (d.coins) { S.coins += d.coins; S.totalCoins += d.coins; }
+  if (d.heal) S.you.hp = Math.min(S.you.maxHp, S.you.hp + d.heal);
+  S.log = t().played(d.name[lang], effectSummary(d, extra));
+  beep(d.type === "dish" ? 740 : 520);
+  if (S.foe.hp <= 0) return nightWon();
+  render();
+}
+function endTurn() {
+  if (S.over) return;
+  const plan = foePlan();
+  const lines = [];
+  for (const c of plan.plays) {
+    const d = CARDS[c.id];
+    S.foeHand.splice(S.foeHand.indexOf(c), 1); S.foeDiscard.push(c);
+    let line = t().foePlayed(d.name[lang], effectSummary(d));
+    if (d.dmg) {
+      const r = dealDamage(S.you, d.dmg);
+      if (r.blocked) line += ` (${t().blocked(r.blocked)})`;
+      if (r.hurt) line += ` (${t().hurt(r.hurt)})`;
+    }
+    if (d.block) S.foe.block += d.block;
+    lines.push(line);
+    if (S.you.hp <= 0) break;
+  }
+  S.log = lines.length ? lines.join("<br>") : t().yourTurn;
+  beep(300);
+  if (S.you.hp <= 0) return gameOver(false);
+  foeDraw(Math.max(0, 4 - S.foeHand.length));
+  S.you.block = 0;   // your block protected you through the rival turn, then fades
+  startRound();
+  S.log = lines.join("<br>") + "<br>" + t().yourTurn;
+  render();
+}
+function nightWon() {
+  S.you.hp = Math.min(S.you.maxHp, S.you.hp + 14);  // rest between nights
+  S.score += 100 * S.night + S.you.hp * 5;
+  S.coins += 10 + S.night * 2; S.totalCoins += 10 + S.night * 2;
+  if (S.night >= 7) return gameOver(true);
+  S.over = true;
+  showDraft();
+}
+function gameOver(win) {
+  S.over = true;
+  if (win) S.score += 500;
+  showEnd(win);
+  render();
+}
+
+/* ---------- rendering ---------- */
+const $ = s => document.querySelector(s);
+function cardHtml(c, foe, i) {
+  const d = CARDS[c.id];
+  const cant = !foe && d.cost > S.energy;
+  return `<button class="card${foe ? " foe" : ""}${cant ? " cant" : ""}" ${foe ? "" : `data-play="${i}"`}>
+    <span class="cost">${d.cost}</span>
+    <div class="icon">${d.icon}</div>
+    <div class="name">${d.name[lang]}</div>
+    <div class="type">${t().types[d.type]}</div>
+    <div class="text">${cardText(d)}</div>
+    <span class="rare rare-${d.rare}">${t().rare[d.rare]}</span></button>`;
+}
+function render() {
+  document.documentElement.lang = lang === "zh" ? "zh-Hant" : lang;
+  $("#logo-title").textContent = t().title;
+  $("#logo-sub").textContent = t().sub;
+  $("#langs").innerHTML = LANGS.map(l =>
+    `<button data-lang="${l}" class="${l === lang ? "on" : ""}">${LANG_LABEL[l]}</button>`).join("");
+  document.querySelectorAll("[data-lang]").forEach(b => b.onclick = () => { lang = b.dataset.lang; render(); });
+  $("#hud").innerHTML =
+    `<span class="pill">${t().night(Math.max(1, S.night), Math.max(1, S.round))}</span>
+     <span class="pill">${t().coins(S.coins)}</span>
+     <span class="pill">${t().score(S.score)}</span>
+     <span class="pill">${t().deck(S.deck.length, S.discard.length)}</span>`;
+  $("#goalfill").style.width = `${Math.max(0, Math.min(100, S.foe.hp / S.foe.maxHp * 100))}%`;
+  $("#foe-name").textContent = t().foe(t().rivals[Math.max(0, S.night - 1)]);
+  $("#foe-hp").textContent = t().hp(Math.max(0, S.foe.hp));
+  $("#foe-block").textContent = t().block(S.foe.block);
+  const plan = foePlan();
+  $("#foe-intent").textContent = t().intent(plan.dmg, plan.block);
+  $("#foe-hand").innerHTML = S.foeHand.map((c, i) => cardHtml(c, true, i)).join("");
+  $("#you-name").textContent = t().you;
+  $("#you-hp").textContent = t().hp(Math.max(0, S.you.hp));
+  $("#you-block").textContent = t().block(S.you.block);
+  $("#you-energy").textContent = t().energy(S.energy) + (S.buff ? ` · ✨ +${S.buff}` : "");
+  $("#you-hand").innerHTML = S.hand.map((c, i) => cardHtml(c, false, i)).join("");
+  document.querySelectorAll("[data-play]").forEach(b => b.onclick = () => playCard(+b.dataset.play));
+  $("#log").innerHTML = S.log || t().yourTurn;
+  $("#endbtn").textContent = t().end;
+  $("#relics").innerHTML = S.relics.map(r => `<span class="relic">${t().relicNames[r]}</span>`).join("");
+}
+function openPanel(html) { $("#panel").innerHTML = html; $("#overlay").classList.add("open"); }
+function closePanel() { $("#overlay").classList.remove("open"); }
+
+function showTitle() {
+  openPanel(`<div style="font-size:64px">🏮🍢⚔️🍜🏮</div>
+    <h1>${t().title}</h1>
+    <p class="sub">${t().tagline}</p>
+    <p>${t().how}</p>
+    <p><b>${t().goalLine}</b></p>
+    <button class="bigbtn" id="btn-start">${t().start}</button>`);
+  $("#btn-start").onclick = () => { closePanel(); newRun(); startNight(); startTutorial(); };
+}
+function showDraft() {
+  const pool = PLAYER_POOL.filter(id => CARDS[id].rare !== "epic" || S.night >= 3);
+  const choices = shuffle([...pool]).slice(0, 3);
+  openPanel(`<h2>${t().nightWin(S.night)}</h2>
+    <p class="sub">${t().draftT}</p><p>${t().draftS}</p>
+    <div class="choices">${choices.map(id => cardHtml({ id }, false, -1)).join("")}</div>
+    <button class="smallbtn" id="draft-skip">${t().skip}</button>`);
+  document.querySelectorAll("#panel .card").forEach((el, i) => el.onclick = () => {
+    S.deck.push({ id: choices[i] }); afterDraft();
+  });
+  $("#draft-skip").onclick = afterDraft;
+}
+function afterDraft() {
+  const available = RELICS.filter(r => !S.relics.includes(r));
+  if (S.night % 2 === 0 && available.length) {
+    const choices = shuffle([...available]).slice(0, 3);
+    openPanel(`<h2>${t().relicT}</h2>
+      <div class="choices">${choices.map(r =>
+        `<button class="smallbtn" data-relic="${r}" style="font-size:17px;padding:16px 20px">${t().relicNames[r]}</button>`).join("")}</div>`);
+    document.querySelectorAll("[data-relic]").forEach(b => b.onclick = () => {
+      S.relics.push(b.dataset.relic); closePanel(); startNight();
+    });
+  } else { closePanel(); startNight(); }
+}
+function showEnd(win) {
+  openPanel(`<div style="font-size:64px">${win ? "🏆🏮🎉" : "💸🌧️"}</div>
+    <h2>${win ? t().winT : t().loseT}</h2>
+    <p>${win ? t().winB : t().loseB}</p>
+    <p class="sub">${t().finalScore(S.score, S.totalCoins)}</p>
+    <p>${t().night(Math.min(7, S.night), S.round)} · ${t().hp(Math.max(0, S.you.hp))}</p>
+    <button class="bigbtn" id="btn-again">${t().again}</button>`);
+  $("#btn-again").onclick = () => { closePanel(); newRun(); startNight(); };
+}
+
+/* ---------- tutorial: hand-holding first run ---------- */
+let tutStep = -1;
+function startTutorial() { tutStep = 0; showTut(); }
+function showTut() {
+  if (tutStep < 0 || tutStep >= t().tut.length) { $("#tut").classList.remove("open"); tutStep = -1; return; }
+  $("#tut-text").textContent = t().tut[tutStep];
+  $("#tut-next").textContent = tutStep === t().tut.length - 1 ? t().gotIt : t().next;
+  $("#tut").classList.add("open");
+}
+$("#tut-next").onclick = () => { tutStep++; showTut(); };
+$("#btn-help").onclick = () => { if (S.over) { closePanel(); newRun(); startNight(); } startTutorial(); };
+$("#btn-restart").onclick = () => { closePanel(); newRun(); startNight(); };
+$("#endbtn").onclick = endTurn;
+document.addEventListener("keydown", e => {
+  if (e.key >= "1" && e.key <= "9") playCard(+e.key - 1);
+  if (e.key === " " || e.key === "Enter") { if (!$("#overlay").classList.contains("open")) { e.preventDefault(); endTurn(); } }
+});
+
+/* ---------- tiny sound ---------- */
+let audioCtx = null;
+function beep(freq) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.frequency.value = freq; g.gain.value = 0.06;
+    o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + 0.09);
+  } catch (e) { /* sound is optional */ }
+}
+
+/* ---------- boot, screenshot states, self-test ---------- */
+const params = new URLSearchParams(location.search);
+seedRng(parseInt(params.get("seed") || "20261218", 10));
+newRun();
+const shot = params.get("shot");
+if (shot === "title") { startNight(); showTitle(); }
+else if (shot === "table") {
+  S.night = 3; S.relics = ["wok", "fan"];
+  S.deck = starterDeck().concat([{ id: "ramen" }, { id: "truffle" }, { id: "shutter" }]);
+  startNight(); S.night = 4; S.round = 3; S.score = 1240; S.coins = 86;
+  S.you.hp = 31; S.you.block = 8; S.foe.hp = 38; S.foe.block = 5; S.buff = 4;
+  S.hand = [{ id: "ramen" }, { id: "skewer" }, { id: "awning" }, { id: "tea" }, { id: "burger" }];
+  S.foeHand = [{ id: "undercut" }, { id: "rumor" }, { id: "steal" }, { id: "heckle" }];
+  S.log = t().yourTurn; render();
+}
+else if (shot === "win") {
+  S.night = 7; S.round = 5; S.score = 3420; S.totalCoins = 412; S.you.hp = 24;
+  S.relics = ["wok", "sign", "fan"]; startNight(); S.night = 7; S.round = 5;
+  S.score = 3420; S.totalCoins = 412; S.you.hp = 24; S.foe.hp = 0; render(); showEnd(true);
+}
+else if (shot === "loss") {
+  S.night = 5; S.round = 6; S.score = 1180; S.totalCoins = 176;
+  startNight(); S.night = 5; S.round = 6; S.score = 1180; S.totalCoins = 176;
+  S.you.hp = 0; render(); showEnd(false);
+}
+else if (params.get("test")) {
+  /* Auto-play 20 full runs with a greedy bot; report in the title. */
+  let wins = 0; const fails = [];
+  for (let run = 0; run < 20; run++) {
+    seedRng(1000 + run * 77);
+    newRun(); startNight();
+    let guard = 0;
+    while (guard++ < 600) {
+      if ($("#overlay").classList.contains("open")) {
+        const card = document.querySelector("#panel .card");
+        const relic = document.querySelector("[data-relic]");
+        const again = $("#btn-again");
+        if (again) { if (S.foe.hp <= 0 && S.night >= 7) wins++; else fails.push(`n${S.night}`); break; }
+        if (card) { card.click(); continue; }
+        if (relic) { relic.click(); continue; }
+        break;
+      }
+      // greedy: buff first, then biggest affordable dish, guard if rival hits hard
+      let acted = true;
+      while (acted && !S.over) {
+        acted = false;
+        const plan = foePlan();
+        const idx = S.hand.findIndex(c => CARDS[c.id].type === "ingredient" && CARDS[c.id].cost <= S.energy)
+          ?? -1;
+        let best = -1, bestDmg = -1;
+        S.hand.forEach((c, i) => { const d = CARDS[c.id];
+          if (d.type === "dish" && d.cost <= S.energy && d.dmg > bestDmg) { bestDmg = d.dmg; best = i; } });
+        const guardIdx = S.hand.findIndex(c => CARDS[c.id].type === "guard" && CARDS[c.id].cost <= S.energy);
+        const hypeIdx = S.hand.findIndex(c => CARDS[c.id].type === "hype" && CARDS[c.id].cost <= S.energy);
+        if (idx >= 0 && best >= 0) { playCard(idx); acted = true; }
+        else if (plan.dmg >= 12 && S.you.block < plan.dmg && guardIdx >= 0) { playCard(guardIdx); acted = true; }
+        else if (best >= 0) { playCard(best); acted = true; }
+        else if (hypeIdx >= 0) { playCard(hypeIdx); acted = true; }
+        else if (guardIdx >= 0) { playCard(guardIdx); acted = true; }
+      }
+      if (S.over) continue;
+      endTurn();
+    }
+  }
+  document.title = `TEST wins=${wins}/20 fails=${fails.join(",")}`;
+  document.body.innerHTML = `<h1>${document.title}</h1>`;
+}
+else { startNight(); showTitle(); }
+window.GAME = { get S() { return S; }, playCard, endTurn, startNight, newRun, CARDS };
+</script>
+</body>
+</html>
